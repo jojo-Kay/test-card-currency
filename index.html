@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>信用卡組織匯率查詢｜Visa / Mastercard / JCB</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --visa: #1a1f71;
+      --mc-red: #eb001b;
+      --mc-yellow: #f79e1b;
+      --jcb: #0e4c96;
+      --success: #22c55e;
+      --error: #ef4444;
+      --border: #475569;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC",
+        "Microsoft JhengHei", "Helvetica Neue", Arial, sans-serif;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    header h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      letter-spacing: 0.5px;
+    }
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .panel {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+      margin-bottom: 20px;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 560px) {
+      .form-grid { grid-template-columns: 1fr; }
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    input, select {
+      width: 100%;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      font-size: 15px;
+      border-radius: 10px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    input:focus, select:focus {
+      border-color: var(--accent);
+    }
+    .actions {
+      display: flex;
+      gap: 12px;
+      margin-top: 18px;
+      flex-wrap: wrap;
+    }
+    button {
+      background: var(--accent);
+      color: #0f172a;
+      border: 0;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 15px;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+    button:hover { opacity: 0.9; }
+    button:active { transform: scale(0.98); }
+    button.ghost {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .swap-btn {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .rates {
+      display: grid;
+      gap: 16px;
+    }
+    .rate-card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 20px 24px;
+      border-left: 6px solid var(--border);
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 16px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+    }
+    .rate-card.visa { border-left-color: var(--visa); }
+    .rate-card.mastercard { border-left-color: var(--mc-red); }
+    .rate-card.jcb { border-left-color: var(--jcb); }
+    .rate-network {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+      font-size: 18px;
+    }
+    .rate-network small {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 400;
+      margin-top: 2px;
+    }
+    .rate-value {
+      text-align: right;
+    }
+    .rate-value .amount {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+    .rate-value .unit {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      background: var(--card-2);
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .status {
+      font-size: 13px;
+      color: var(--muted);
+      min-height: 20px;
+      margin-top: 4px;
+    }
+    .status.err { color: var(--error); }
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid var(--muted);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 24px;
+      line-height: 1.7;
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+    .logo {
+      width: 44px;
+      height: 28px;
+      border-radius: 4px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 800;
+      color: white;
+      flex-shrink: 0;
+    }
+    .logo.visa { background: var(--visa); letter-spacing: 1px; }
+    .logo.mc {
+      background: white;
+      position: relative;
+      overflow: hidden;
+    }
+    .logo.mc::before, .logo.mc::after {
+      content: "";
+      position: absolute;
+      width: 18px; height: 18px; border-radius: 50%;
+      top: 50%; transform: translateY(-50%);
+    }
+    .logo.mc::before { background: var(--mc-red); left: 4px; }
+    .logo.mc::after  { background: var(--mc-yellow); right: 4px; mix-blend-mode: multiply; }
+    .logo.jcb { background: var(--jcb); letter-spacing: 0.5px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>信用卡組織匯率查詢</h1>
+      <p>即時抓取 Visa、Mastercard、JCB 官方公告之刷卡參考匯率</p>
+    </header>
+
+    <section class="panel">
+      <div class="form-grid">
+        <div>
+          <label for="amount">金額</label>
+          <input id="amount" type="number" inputmode="decimal" min="0" step="1" value="10000" />
+        </div>
+        <div>
+          <label for="dateInput">交易日期</label>
+          <input id="dateInput" type="date" />
+        </div>
+        <div>
+          <label for="fromCurr">消費幣別（原幣）</label>
+          <select id="fromCurr"></select>
+        </div>
+        <div>
+          <label for="toCurr">帳單幣別（結算）</label>
+          <select id="toCurr"></select>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="queryBtn">查詢匯率</button>
+        <button id="swapBtn" class="swap-btn" title="交換幣別">⇄ 交換</button>
+        <button id="resetBtn" class="ghost">重設為日幣 → 台幣</button>
+      </div>
+      <div id="status" class="status"></div>
+    </section>
+
+    <section class="rates" id="rates">
+      <div class="rate-card visa" id="card-visa">
+        <div class="rate-network">
+          <span class="logo visa">VISA</span>
+          <div>
+            Visa
+            <small>Visa 消費者匯率計算機</small>
+          </div>
+        </div>
+        <div class="rate-value">
+          <div class="amount" id="visa-amount">—</div>
+          <div class="unit" id="visa-unit">尚未查詢</div>
+        </div>
+      </div>
+
+      <div class="rate-card mastercard" id="card-mc">
+        <div class="rate-network">
+          <span class="logo mc" aria-hidden="true"></span>
+          <div>
+            Mastercard
+            <small>Mastercard 貨幣轉換計算機</small>
+          </div>
+        </div>
+        <div class="rate-value">
+          <div class="amount" id="mc-amount">—</div>
+          <div class="unit" id="mc-unit">尚未查詢</div>
+        </div>
+      </div>
+
+      <div class="rate-card jcb" id="card-jcb">
+        <div class="rate-network">
+          <span class="logo jcb">JCB</span>
+          <div>
+            JCB
+            <small>JCB 外幣清算匯率</small>
+          </div>
+        </div>
+        <div class="rate-value">
+          <div class="amount" id="jcb-amount">—</div>
+          <div class="unit" id="jcb-unit">尚未查詢</div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      資料來源：Visa 官方匯率計算器、Mastercard 貨幣換算 API、JCB 外幣結算匯率。<br />
+      實際入帳金額仍以發卡銀行帳單為準；各組織另收取跨境手續費（通常 1%–1.5%）未含於此匯率中。<br />
+      本頁透過 CORS Proxy 讀取公開資料，如查詢失敗請稍候再試或調整日期。
+    </footer>
+  </div>
+
+  <script>
+    const CURRENCIES = [
+      { code: "JPY", name: "日幣" },
+      { code: "TWD", name: "新台幣" },
+      { code: "USD", name: "美元" },
+      { code: "EUR", name: "歐元" },
+      { code: "KRW", name: "韓圜" },
+      { code: "HKD", name: "港幣" },
+      { code: "CNY", name: "人民幣" },
+      { code: "GBP", name: "英鎊" },
+      { code: "AUD", name: "澳幣" },
+      { code: "SGD", name: "新加坡幣" },
+      { code: "THB", name: "泰銖" },
+      { code: "VND", name: "越南盾" },
+      { code: "MYR", name: "馬來西亞令吉" },
+      { code: "CHF", name: "瑞士法郎" },
+      { code: "CAD", name: "加幣" },
+      { code: "NZD", name: "紐西蘭幣" },
+      { code: "IDR", name: "印尼盾" },
+      { code: "PHP", name: "菲律賓披索" },
+      { code: "INR", name: "印度盧比" },
+    ];
+
+    const $ = (id) => document.getElementById(id);
+
+    function populateSelect(select, defaultCode) {
+      select.innerHTML = CURRENCIES.map(
+        (c) => `<option value="${c.code}"${c.code === defaultCode ? " selected" : ""}>${c.code} ${c.name}</option>`
+      ).join("");
+    }
+
+    populateSelect($("fromCurr"), "JPY");
+    populateSelect($("toCurr"), "TWD");
+
+    function todayStr() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+    $("dateInput").value = todayStr();
+    $("dateInput").max = todayStr();
+
+    const PROXIES = [
+      (url) => `https://corsproxy.io/?${encodeURIComponent(url)}`,
+      (url) => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
+      (url) => `https://api.codetabs.com/v1/proxy/?quest=${encodeURIComponent(url)}`,
+    ];
+
+    async function fetchWithProxies(url, init = {}) {
+      let lastErr;
+      try {
+        const r = await fetch(url, init);
+        if (r.ok) return r;
+        lastErr = new Error(`HTTP ${r.status}`);
+      } catch (e) { lastErr = e; }
+      for (const p of PROXIES) {
+        try {
+          const r = await fetch(p(url), init);
+          if (r.ok) return r;
+          lastErr = new Error(`Proxy HTTP ${r.status}`);
+        } catch (e) { lastErr = e; }
+      }
+      throw lastErr || new Error("所有連線方式皆失敗");
+    }
+
+    function formatDate(dateStr, fmt) {
+      const [y, m, d] = dateStr.split("-");
+      if (fmt === "mdy") return `${m}/${d}/${y}`;
+      if (fmt === "ymd") return `${y}-${m}-${d}`;
+      return dateStr;
+    }
+
+    function formatMoney(v, code) {
+      if (!isFinite(v)) return "—";
+      const digits = ["JPY", "KRW", "VND", "IDR"].includes(code) ? 0 : 2;
+      return v.toLocaleString("zh-TW", {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+      });
+    }
+
+    async function fetchVisa({ amount, fromCurr, toCurr, date }) {
+      const mdy = formatDate(date, "mdy");
+      const url =
+        `https://www.visa.com.tw/cmsapi/fx/rates?amount=${amount}` +
+        `&fee=0&utcConvertedDate=${encodeURIComponent(mdy)}` +
+        `&exchangedate=${encodeURIComponent(mdy)}` +
+        `&fromCurr=${toCurr}&toCurr=${fromCurr}`;
+      const res = await fetchWithProxies(url, { headers: { Accept: "application/json" } });
+      const data = await res.json();
+      const converted = parseFloat(data.convertedAmount || data.originalValue);
+      const rate = parseFloat(data.fxRateVisa || data.conversionRate);
+      if (!isFinite(converted)) throw new Error("Visa 資料格式非預期");
+      return {
+        convertedAmount: converted,
+        rate,
+        asOf: data.lastUpdatedVisaRate || data.conversionDate || date,
+      };
+    }
+
+    async function fetchMastercard({ amount, fromCurr, toCurr, date }) {
+      const ymd = formatDate(date, "ymd");
+      const url =
+        `https://www.mastercard.us/settlement/currencyrate/conversion-rate?` +
+        `fxDate=${ymd}&transCurr=${fromCurr}&crdhldBillCurr=${toCurr}` +
+        `&bankFee=0&transAmt=${amount}`;
+      const res = await fetchWithProxies(url, { headers: { Accept: "application/json" } });
+      const data = await res.json();
+      const node = data.data || data;
+      const rate = parseFloat(node.conversionRate);
+      if (!isFinite(rate)) throw new Error("Mastercard 資料格式非預期");
+      return {
+        convertedAmount: rate * parseFloat(amount),
+        rate,
+        asOf: node.fxDate || date,
+      };
+    }
+
+    async function fetchJCB({ amount, fromCurr, toCurr, date }) {
+      const url = `https://www.jcb.jp/en/rate/rate${fromCurr}.json`;
+      let res;
+      try {
+        res = await fetchWithProxies(url, { headers: { Accept: "application/json" } });
+      } catch (_) {
+        const fallback = `https://www.jcb.co.jp/rate/rate${fromCurr}.json`;
+        res = await fetchWithProxies(fallback, { headers: { Accept: "application/json" } });
+      }
+      const text = await res.text();
+      let data;
+      try { data = JSON.parse(text); }
+      catch { throw new Error("JCB 回傳非 JSON，可能不支援此幣別"); }
+      const list = data.data || data.rateList || data;
+      const arr = Array.isArray(list) ? list : Object.values(list);
+      const entry = arr.find((r) => (r.currency || r.currencyCode) === toCurr) ||
+                    arr.find((r) => (r.curCd || r.code) === toCurr);
+      if (!entry) throw new Error(`JCB 無 ${fromCurr}→${toCurr} 匯率`);
+      const rate = parseFloat(entry.rate || entry.fxRate || entry.exchangeRate);
+      if (!isFinite(rate)) throw new Error("JCB 匯率格式非預期");
+      return {
+        convertedAmount: rate * parseFloat(amount),
+        rate,
+        asOf: data.updatedDate || data.date || date,
+      };
+    }
+
+    function setCardLoading(prefix) {
+      $(`${prefix}-amount`).innerHTML = `<span class="spinner"></span>查詢中…`;
+      $(`${prefix}-unit`).textContent = "";
+    }
+    function setCardResult(prefix, result, fromCurr, toCurr) {
+      $(`${prefix}-amount`).textContent = `${formatMoney(result.convertedAmount, toCurr)} ${toCurr}`;
+      const rateTxt = isFinite(result.rate)
+        ? `1 ${fromCurr} ≈ ${result.rate.toFixed(6).replace(/0+$/, "").replace(/\.$/, "")} ${toCurr}`
+        : "—";
+      const asOf = result.asOf ? `（${result.asOf}）` : "";
+      $(`${prefix}-unit`).textContent = `${rateTxt} ${asOf}`;
+    }
+    function setCardError(prefix, err) {
+      $(`${prefix}-amount`).textContent = "—";
+      $(`${prefix}-unit`).textContent = `查詢失敗：${err.message || err}`;
+    }
+
+    async function runQuery() {
+      const amount = parseFloat($("amount").value);
+      const fromCurr = $("fromCurr").value;
+      const toCurr = $("toCurr").value;
+      const date = $("dateInput").value || todayStr();
+
+      if (!isFinite(amount) || amount <= 0) {
+        $("status").textContent = "請輸入大於 0 的金額";
+        $("status").classList.add("err");
+        return;
+      }
+      if (fromCurr === toCurr) {
+        $("status").textContent = "消費與帳單幣別不可相同";
+        $("status").classList.add("err");
+        return;
+      }
+
+      $("status").classList.remove("err");
+      $("status").innerHTML = `<span class="spinner"></span>正在向信用卡組織取得即時匯率…`;
+      $("queryBtn").disabled = true;
+
+      ["visa", "mc", "jcb"].forEach(setCardLoading);
+
+      const params = { amount, fromCurr, toCurr, date };
+      const tasks = [
+        ["visa", fetchVisa(params)],
+        ["mc", fetchMastercard(params)],
+        ["jcb", fetchJCB(params)],
+      ];
+
+      await Promise.all(
+        tasks.map(async ([key, p]) => {
+          try {
+            const r = await p;
+            setCardResult(key, r, fromCurr, toCurr);
+          } catch (e) {
+            setCardError(key, e);
+          }
+        })
+      );
+
+      $("queryBtn").disabled = false;
+      $("status").textContent = `查詢完成　｜　${fromCurr} → ${toCurr}　｜　${date}`;
+    }
+
+    $("queryBtn").addEventListener("click", runQuery);
+    $("swapBtn").addEventListener("click", () => {
+      const f = $("fromCurr").value;
+      $("fromCurr").value = $("toCurr").value;
+      $("toCurr").value = f;
+      runQuery();
+    });
+    $("resetBtn").addEventListener("click", () => {
+      $("fromCurr").value = "JPY";
+      $("toCurr").value = "TWD";
+      $("amount").value = "10000";
+      $("dateInput").value = todayStr();
+      runQuery();
+    });
+    [$("amount"), $("dateInput"), $("fromCurr"), $("toCurr")].forEach((el) => {
+      el.addEventListener("keydown", (e) => { if (e.key === "Enter") runQuery(); });
+      el.addEventListener("change", runQuery);
+    });
+
+    runQuery();
+  </script>
+</body>
+</html>
